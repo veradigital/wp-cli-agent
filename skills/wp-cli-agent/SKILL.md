@@ -22,6 +22,7 @@ For search-replace, database export and import, cron, cache, and multisite, foll
 4. Updates run on that site only. A loop over every site is allowed for read-only checks, not for `plugin update`, `theme update`, or `core update`.
 5. After a write, load the public URL. A critical error, a PHP fatal, or a blank page means revert that change and stop.
 6. Write a proven connection fact (port, WordPress path, WP-CLI binary, skipped plugin) in the private inventory for that site. Do not put client hostnames in this repo.
+7. Do not trust a "0 updates" or partial update list without verifying outbound HTTP. `wp-status` tests PHP cURL to `api.wordpress.org`. If PHP cURL fails, WordPress silently drops updates from the list. Use the server `curl` fallback documented in `wp-status` and `wp-apply`.
 
 ## Which skill
 
