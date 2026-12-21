@@ -87,6 +87,10 @@ No. Updates run on one named site. Checking several sites is allowed only when t
 
 The agent reverts that plugin or theme to the version it recorded and checks the public URL again. It does not continue to the next update.
 
+### What if WP-CLI says there are no updates but there really are?
+
+WordPress checks for updates through PHP cURL. If PHP cURL has a DNS or transport error — for example `getaddrinfo() thread failed to start` — WordPress silently swallows the failure and reports no updates available. `wp-status` now tests PHP outbound HTTP to `api.wordpress.org` after every status check. If PHP cURL is broken but the server's native `curl` works, the agent discovers the real pending updates with server `curl`, downloads the packages, and installs them with `wp plugin install <zip> --force`. The fallback workflow is in `wp-apply`.
+
 ### Does this replace WP-CLI?
 
 No. WP-CLI still does the work. These skills tell the agent which command to run, when to stop, and when to undo.

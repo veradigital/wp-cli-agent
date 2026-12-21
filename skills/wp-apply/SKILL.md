@@ -20,6 +20,8 @@ Include available core (minor and major), plugins with an update available, and 
 
 Skip unregistered or unlicensed rows. WP-CLI cannot install those.
 
+If `wp-status` reported that PHP cURL is failing and updates were discovered via server `curl`, use the PHP cURL fallback below instead of the normal `wp plugin update` and `wp theme update` commands.
+
 Pantheon core is an upstream apply on Dev, done before plugins. SSH hosts run `wp core update` and `wp core update-db` first when core is behind, then health, then plugins and themes.
 
 ## Health
@@ -62,6 +64,55 @@ Production, unless they asked for staging. Staging is a second apply of the same
 2. Core first if it is behind: `wp core update`, `wp core update-db`, health, browser. WP Engine core is the User Portal, not `wp core update`.
 3. Each plugin or theme: record the old version, update, health and browser. On failure, `wp plugin install <slug> --version=<old> --force` (or the theme equivalent), activate if it was active, health and browser again, then skip that slug.
 4. There is no Dev or Test hop. The files are already on the environment you updated.
+
+## PHP cURL fallback
+
+Use this when `wp-status` found that PHP cURL is broken (DNS threading errors, `getaddrinfo() thread failed to start`, or other cURL transport failures) but the server's native `curl` works. `wp plugin update` and `wp theme update` will fail or silently do nothing because they depend on PHP cURL to download packages. Download the packages with server `curl` and install them with `wp plugin install` or `wp theme install` instead.
+
+1. Confirm server `curl` can reach the download endpoint:
+
+   ```bash
+   curl -sI https://downloads.wordpress.org/plugin/SLUG.VERSION.zip
+   ```
+
+2. For each plugin with a pending update, download the zip and install it:
+
+   ```bash
+   curl -sL -o /tmp/SLUG.zip https://downloads.wordpress.org/plugin/SLUG.VERSION.zip
+   wp plugin install /tmp/SLUG.zip --force
+   rm /tmp/SLUG.zip
+   ```
+
+   For themes, use the theme download URL and `wp theme install`:
+
+   ```bash
+   curl -sL -o /tmp/THEME.zip https://downloads.wordpress.org/theme/THEME.VERSION.zip
+   wp theme install /tmp/THEME.zip --force
+   rm /tmp/THEME.zip
+   ```
+
+3. For premium plugins and themes whose updates come from a vendor URL, pass the required auth header. Use whatever license key or token the site's private inventory provides:
+
+   ```bash
+   curl -sL -H "Authorization: Bearer TOKEN" -o /tmp/SLUG.zip "VENDOR_DOWNLOAD_URL"
+   wp plugin install /tmp/SLUG.zip --force
+   rm /tmp/SLUG.zip
+   ```
+
+   If the download URL or token is unknown, skip that plugin and report it as requiring a manual download.
+
+4. After each install, run the same Health check as the normal flow: WP-CLI boots, the site URL returns HTTP 200/301/302 without a critical-error body, and the browser shows no fatal or blank page. Revert on failure the same way: `wp plugin install <slug> --version=<old> --force`.
+
+5. After all installs, verify the installed versions match the expected update versions:
+
+   ```bash
+   wp plugin list --fields=name,version,status
+   wp theme list --fields=name,version,status
+   ```
+
+6. Clean up any remaining zip files in `/tmp`.
+
+The rest of the flow — backup before writing, one item at a time, health after each change, revert on failure, Broken Link Checker after success — still applies. The only difference is how the package reaches the server.
 
 ## After the site is healthy
 
